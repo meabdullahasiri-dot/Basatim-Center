@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>شجرة العائلة</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Amiri:wght@400;700&family=Cairo:wght@400;600;700&family=Tajawal:wght@400;500;700&family=Reem+Kufi:wght@400;600&family=El+Messiri:wght@400;600&family=Noto+Naskh+Arabic:wght@400;600&family=IBM+Plex+Sans+Arabic:wght@400;500;600&family=Almarai:wght@400;700&family=Changa:wght@400;600&family=Markazi+Text:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#f3e7d3; --card:#fffaf0; --text:#3b2a1a; --accent:#b8862b;
+  --line:color-mix(in srgb,var(--accent) 60%,transparent);
+  --male:#6b4f2a; --female:#b5654a; --font:'Amiri',serif;
+  --radius:14px; --photo-radius:50%; --ls:solid; --lw:2px;
+  --shadow:0 4px 14px rgba(0,0,0,.08); --pat:none; --gap:28px;
+  --muted:color-mix(in srgb,var(--text) 62%,transparent);
+  --soft:color-mix(in srgb,var(--accent) 12%,var(--card));
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font-family:var(--font);background:var(--bg);color:var(--text);display:flex;flex-direction:column;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+
+/* ===== شريط الأدوات ===== */
+.bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px 14px;background:var(--card);
+  border-bottom:1px solid color-mix(in srgb,var(--accent) 30%,transparent);box-shadow:0 2px 10px rgba(0,0,0,.05);z-index:5}
+.bar .brand{font-weight:700;font-size:1.15rem;color:var(--accent);margin-inline-end:6px;white-space:nowrap}
+.bar .grow{flex:1}
+.btn{border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);background:var(--card);border-radius:10px;
+  padding:7px 12px;cursor:pointer;font-size:.92rem;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.btn:hover{background:var(--soft)}
+.btn.primary{background:var(--accent);color:var(--card);border-color:var(--accent)}
+.btn.primary:hover{filter:brightness(1.08)}
+.btn.danger{color:#b42318;border-color:#f3b4ae}
+.search{border:1px solid color-mix(in srgb,var(--accent) 40%,transparent);background:var(--bg);border-radius:10px;padding:7px 12px;width:180px}
+.stats{font-size:.85rem;color:var(--muted)}
+
+/* ===== مساحة الشجرة ===== */
+.viewport{flex:1;overflow:auto;cursor:grab;position:relative;background-image:var(--pat)}
+.viewport.dragging{cursor:grabbing;user-select:none}
+.canvas{display:inline-block;min-width:100%;padding:30px 40px 80px;text-align:center}
+.family-title{font-size:2rem;font-weight:700;color:var(--accent);margin:0 0 6px;outline:none;padding:2px 12px;border-radius:8px;display:inline-block}
+.family-title:focus{background:var(--soft)}
+.subtitle{color:var(--muted);margin-bottom:26px;font-size:.95rem}
+
+/* ===== رسم الفروع ===== */
+.tree,.tree ul{display:flex;justify-content:center;list-style:none;margin:0;padding:0;position:relative}
+.tree ul{padding-top:var(--gap)}
+.tree li{position:relative;padding:var(--gap) 7px 0;display:flex;flex-direction:column;align-items:center}
+.tree>li{padding-top:0}
+.tree li::before,.tree li::after{content:'';position:absolute;top:0;width:50%;height:var(--gap);border-top:var(--lw) var(--ls) var(--line)}
+.tree li::before{inset-inline-start:0}
+.tree li::after{inset-inline-end:0;border-inline-start:var(--lw) var(--ls) var(--line)}
+.tree li:first-child::before,.tree li:last-child::after{border-top:none}
+.tree li:only-child::after{border-top:none}
+.tree>li::before,.tree>li::after{display:none}
+.tree ul::before{content:'';position:absolute;top:0;inset-inline-start:50%;height:var(--gap);border-inline-start:var(--lw) var(--ls) var(--line)}
+
+/* ===== بطاقة الشخص ===== */
+.card{position:relative;background:var(--card);border-radius:var(--radius);box-shadow:var(--shadow);padding:12px 12px 10px;min-width:132px;max-width:190px;
+  border:1.5px solid color-mix(in srgb,var(--accent) 25%,transparent);border-top:4px solid var(--g);cursor:pointer;transition:transform .15s, box-shadow .15s}
+.card:hover{transform:translateY(-2px);box-shadow:0 8px 22px rgba(0,0,0,.14)}
+.card.m{--g:var(--male)} .card.f{--g:var(--female)}
+.card.hit{outline:3px solid #f5b301;outline-offset:3px}
+.photos{display:flex;justify-content:center;align-items:flex-end;gap:4px;margin-bottom:6px}
+.ph{width:64px;height:64px;border-radius:var(--photo-radius);object-fit:cover;border:3px solid var(--g);background:var(--soft);
+  display:flex;align-items:center;justify-content:center;font-size:1.5rem;font-weight:700;color:var(--g);overflow:hidden}
+.ph.sp{width:40px;height:40px;font-size:1rem;border-width:2px;--g:var(--accent)}
+.name{font-weight:700;font-size:1.02rem;line-height:1.35}
+.dates{font-size:.8rem;color:var(--muted);margin-top:2px;direction:rtl}
+.spouse{font-size:.8rem;color:var(--muted);margin-top:4px;border-top:1px dashed color-mix(in srgb,var(--accent) 30%,transparent);padding-top:4px}
+.dead .name::after{content:' رحمه الله';font-size:.7rem;font-weight:400;color:var(--muted)}
+.dead.f .name::after{content:' رحمها الله'}
+.toggle{position:absolute;bottom:-11px;inset-inline-start:50%;transform:translateX(50%);background:var(--accent);color:var(--card);border:none;border-radius:20px;
+  font-size:.72rem;padding:1px 8px;cursor:pointer;z-index:2;line-height:1.6}
+.empty{margin:60px auto;max-width:420px;background:var(--card);padding:30px;border-radius:var(--radius);box-shadow:var(--shadow)}
+
+/* ===== القائمة المنبثقة ===== */
+.menu{position:fixed;background:var(--card);border-radius:12px;box-shadow:0 10px 30px rgba(0,0,0,.2);padding:6px;z-index:20;min-width:190px;display:none;
+  border:1px solid color-mix(in srgb,var(--accent) 30%,transparent)}
+.menu button{display:block;width:100%;text-align:start;background:none;border:none;padding:8px 12px;border-radius:8px;cursor:pointer;font-size:.93rem}
+.menu button:hover{background:var(--soft)}
+.menu .sep{height:1px;background:color-mix(in srgb,var(--accent) 20%,transparent);margin:4px 0}
+
+/* ===== النوافذ ===== */
+dialog{border:none;border-radius:16px;padding:0;background:var(--card);color:var(--text);box-shadow:0 20px 60px rgba(0,0,0,.3);max-width:96vw;font-family:var(--font)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.dlg-head{padding:16px 20px;font-weight:700;font-size:1.15rem;color:var(--accent);border-bottom:1px solid color-mix(in srgb,var(--accent) 20%,transparent);display:flex;justify-content:space-between;align-items:center}
+.dlg-body{padding:18px 20px;max-height:70vh;overflow:auto}
+.dlg-foot{padding:12px 20px;display:flex;gap:8px;justify-content:flex-end;border-top:1px solid color-mix(in srgb,var(--accent) 20%,transparent)}
+.x{background:none;border:none;font-size:1.4rem;cursor:pointer;color:var(--muted)}
+.form{display:grid;grid-template-columns:1fr 1fr;gap:12px;width:min(520px,90vw)}
+.form .full{grid-column:1/-1}
+.form label{display:flex;flex-direction:column;gap:5px;font-size:.88rem;color:var(--muted)}
+.form input[type=text]{border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);background:var(--bg);border-radius:10px;padding:9px 11px;color:var(--text)}
+.seg{display:flex;gap:8px}
+.seg label{flex-direction:row;align-items:center;gap:6px;border:1px solid color-mix(in srgb,var(--accent) 35%,transparent);border-radius:10px;padding:8px 12px;cursor:pointer;color:var(--text)}
+.photo-pick{display:flex;align-items:center;gap:12px}
+.photo-pick .ph{width:72px;height:72px;cursor:pointer}
+.hint{font-size:.78rem;color:var(--muted)}
+
+/* ===== معرض التصاميم ===== */
+.themes{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;width:min(880px,90vw)}
+.tile{border-radius:12px;overflow:hidden;cursor:pointer;border:2px solid transparent;background:var(--t-bg);background-image:var(--t-pat);padding:12px 8px 8px;text-align:center;font-family:var(--t-font)}
+.tile.on{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 30%,transparent)}
+.tile .mini{background:var(--t-card);border-radius:var(--t-radius);border-top:4px solid var(--t-accent);padding:8px 6px;margin:0 auto 6px;width:84%;box-shadow:0 2px 8px rgba(0,0,0,.1)}
+.tile .dot{width:30px;height:30px;border-radius:var(--t-photo);margin:0 auto 4px;border:2px solid var(--t-accent);background:color-mix(in srgb,var(--t-accent) 20%,var(--t-card))}
+.tile .nm{font-size:.8rem;color:var(--t-text);font-weight:700}
+.tile .lbl{font-size:.82rem;color:var(--t-text);font-weight:700}
+.tile .grp{font-size:.7rem;color:var(--t-text);opacity:.7}
+.chips{display:flex;justify-content:center;gap:4px;margin-top:5px}
+.chips i{width:12px;height:12px;border-radius:50%;display:inline-block}
+.toast{position:fixed;bottom:20px;left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);padding:10px 18px;border-radius:10px;opacity:0;transition:opacity .25s;z-index:50;pointer-events:none}
+.toast.show{opacity:1}
+
+@media (max-width:700px){.search{width:120px}.bar .brand{display:none}.btn span.t{display:none}}
+@media print{
+  .bar,.toggle,.menu,.toast{display:none!important}
+  body{overflow:visible;display:block}
+  .viewport{overflow:visible}
+  .card{box-shadow:none;break-inside:avoid}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
+</style>
+</head>
+<body>
+
+<div class="bar">
+  <div class="brand">🌳 شجرة العائلة</div>
+  <button class="btn primary" id="bAddRoot" title="إضافة شخص"><span>➕</span><span class="t">إضافة شخص</span></button>
+  <button class="btn" id="bTheme"><span>🎨</span><span class="t">التصاميم</span></button>
+  <input class="search" id="q" placeholder="🔍 ابحث عن اسم…">
+  <span class="stats" id="stats"></span>
+  <span class="grow"></span>
+  <button class="btn" id="zOut" title="تصغير">➖</button>
+  <button class="btn" id="zFit" title="ملاءمة الشاشة">⤢</button>
+  <button class="btn" id="zIn" title="تكبير">➕</button>
+  <button class="btn" id="bExport" title="حفظ نسخة في ملف"><span>💾</span><span class="t">حفظ ملف</span></button>
+  <button class="btn" id="bImport" title="فتح ملف محفوظ"><span>📂</span><span class="t">فتح ملف</span></button>
+  <button class="btn" id="bPrint" title="طباعة أو حفظ PDF"><span>🖨️</span><span class="t">طباعة</span></button>
+  <button class="btn danger" id="bReset" title="بدء شجرة جديدة"><span>🗑️</span><span class="t">جديد</span></button>
+  <input type="file" id="importFile" accept=".json,application/json" hidden>
+</div>
+
+<div class="viewport" id="vp">
+  <div class="canvas" id="cv">
+    <h1 class="family-title" id="famTitle" contenteditable="true" spellcheck="false"></h1>
+    <div class="subtitle">اضغط على أي شخص لإضافة أبنائه أو تعديله · اسحب لتحريك الشجرة</div>
+    <div id="treeWrap"></div>
+  </div>
+</div>
+
+<div class="menu" id="menu">
+  <button data-a="edit">✏️ تعديل البيانات والصورة</button>
+  <button data-a="child">👶 إضافة ابن / ابنة</button>
+  <button data-a="sibling">👥 إضافة أخ / أخت</button>
+  <button data-a="parent">⬆️ إضافة أب (فوق هذا الشخص)</button>
+  <div class="sep"></div>
+  <button data-a="right">➡️ تحريك لليمين</button>
+  <button data-a="left">⬅️ تحريك لليسار</button>
+  <div class="sep"></div>
+  <button data-a="delete" style="color:#b42318">🗑️ حذف (مع ذريته)</button>
+</div>
+
+<!-- نافذة بيانات الشخص -->
+<dialog id="dlgPerson">
+  <form method="dialog" id="personForm">
+    <div class="dlg-head"><span id="pTitle">إضافة شخص</span><button class="x" value="cancel" type="button" data-close>✕</button></div>
+    <div class="dlg-body">
+      <div class="form">
+        <div class="full photo-pick">
+          <div class="ph" id="pPhotoPrev" title="اضغط لاختيار صورة">📷</div>
+          <div>
+            <button class="btn" type="button" id="pPhotoBtn">📷 اختيار صورة</button>
+            <button class="btn danger" type="button" id="pPhotoDel">إزالة</button>
+            <div class="hint">تُصغَّر الصورة تلقائيًا لتوفير المساحة</div>
+          </div>
+          <input type="file" id="pPhoto" accept="image/*" hidden>
+        </div>
+        <label class="full">الاسم *<input type="text" id="pName" required placeholder="مثال: عبدالله بن محمد"></label>
+        <div class="full seg">
+          <label><input type="radio" name="g" value="m" checked> ذكر</label>
+          <label><input type="radio" name="g" value="f"> أنثى</label>
+        </div>
+        <label>تاريخ الميلاد<input type="text" id="pBirth" placeholder="مثال: 1385هـ أو 1965"></label>
+        <label>تاريخ الوفاة<input type="text" id="pDeath" placeholder="اتركه فارغًا إن كان حيًا"></label>
+        <label class="full" id="spLbl">اسم الزوجة<input type="text" id="pSpouse" placeholder="اختياري"></label>
+        <div class="full photo-pick">
+          <div class="ph sp" id="sPhotoPrev" style="width:56px;height:56px" title="صورة الزوج/الزوجة">📷</div>
+          <div>
+            <button class="btn" type="button" id="sPhotoBtn">📷 صورة الزوج/الزوجة</button>
+            <button class="btn danger" type="button" id="sPhotoDel">إزالة</button>
+          </div>
+          <input type="file" id="sPhoto" accept="image/*" hidden>
+        </div>
+      </div>
+    </div>
+    <div class="dlg-foot">
+      <button class="btn" type="button" data-close>إلغاء</button>
+      <button class="btn primary" type="submit" id="pSave">حفظ</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- نافذة التصاميم -->
+<dialog id="dlgTheme">
+  <div class="dlg-head"><span>🎨 اختر تصميم الشجرة</span><button class="x" type="button" data-close>✕</button></div>
+  <div class="dlg-body"><div class="themes" id="themeGrid"></div></div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+
+<script>
+(() => {
+'use strict';
+const KEY = 'family-tree-v1';
+const $ = s => document.querySelector(s);
+
+/* =========================================================
+   التصاميم (36 تصميمًا)
+   ========================================================= */
+const PAT = {
+  none: () => 'none',
+  dots: c => `radial-gradient(${mix(c,14)} 1.3px, transparent 1.6px) 0 0/22px 22px`,
+  sadu: c => `linear-gradient(135deg, ${mix(c,9)} 25%, transparent 25%) -12px 0/24px 24px, linear-gradient(225deg, ${mix(c,9)} 25%, transparent 25%) -12px 0/24px 24px, linear-gradient(315deg, ${mix(c,9)} 25%, transparent 25%) 0 0/24px 24px, linear-gradient(45deg, ${mix(c,9)} 25%, transparent 25%) 0 0/24px 24px`,
+  grid: c => `linear-gradient(${mix(c,8)} 1px, transparent 1px) 0 0/26px 26px, linear-gradient(90deg, ${mix(c,8)} 1px, transparent 1px) 0 0/26px 26px`,
+  stripes: c => `repeating-linear-gradient(45deg, ${mix(c,6)} 0 2px, transparent 2px 16px)`,
+  stars: c => `radial-gradient(${mix(c,45)} 1px, transparent 1.5px) 0 0/40px 40px, radial-gradient(${mix(c,30)} 1px, transparent 1.5px) 20px 20px/40px 40px`,
+  arches: c => `radial-gradient(circle at 50% 100%, transparent 14px, ${mix(c,8)} 15px, ${mix(c,8)} 16px, transparent 17px) 0 0/34px 30px`,
+};
+function mix(c,p){ return `color-mix(in srgb, ${c} ${p}%, transparent)`; }
+
+const F = {
+  amiri:"'Amiri',serif", cairo:"'Cairo',sans-serif", tajawal:"'Tajawal',sans-serif", kufi:"'Reem Kufi',sans-serif",
+  messiri:"'El Messiri',sans-serif", naskh:"'Noto Naskh Arabic',serif", plex:"'IBM Plex Sans Arabic',sans-serif",
+  almarai:"'Almarai',sans-serif", changa:"'Changa',sans-serif", markazi:"'Markazi Text',serif"
+};
+
+// [الاسم، المجموعة، الخلفية، البطاقة، النص، اللون الرئيسي، الذكر، الأنثى، الخط، النقشة، الزوايا، شكل الصورة، نوع الخط]
+const RAW = [
+ ['نجدي طيني','تراثي','#f3e7d3','#fffaf0','#3b2a1a','#b8862b','#6b4f2a','#b5654a','amiri','sadu',14,'50%','solid'],
+ ['ذهبي ليلي','تراثي','#14110d','#221c14','#f5e6c4','#d4a645','#d4a645','#e08a6e','kufi','stars',14,'50%','solid'],
+ ['أحسائي النخيل','تراثي','#eef1e6','#ffffff','#1f3324','#2f5d3a','#2f5d3a','#b98b2f','messiri','arches',16,'50%','solid'],
+ ['بحريني لؤلؤي','خليجي','#f7efed','#ffffff','#4a1414','#ce1126','#8c1c1c','#c98b8b','naskh','dots',18,'50%','solid'],
+ ['كويتي عنابي','خليجي','#f4ecec','#fffafa','#3d1018','#7a1f2b','#7a1f2b','#c4707e','messiri','sadu',12,'50%','solid'],
+ ['قطري','خليجي','#f6f1f2','#ffffff','#3a0d1a','#8a1538','#8a1538','#c07a8e','almarai','arches',14,'18%','solid'],
+ ['إماراتي','خليجي','#f3f5ef','#ffffff','#1d2a1d','#00732f','#00732f','#c8102e','cairo','sadu',12,'50%','solid'],
+ ['حجازي رواشين','تراثي','#efe6d8','#fbf6ee','#2d2116','#1f5f4a','#1f5f4a','#9a5b3a','amiri','grid',10,'18%','solid'],
+ ['سدو قرمزي','تراثي','#f2e9df','#fffaf4','#1b1b1b','#a3122a','#1b1b1b','#a3122a','kufi','sadu',6,'18%','solid'],
+ ['جنوبي القط العسيري','تراثي','#fff8e7','#ffffff','#264653','#e24a33','#264653','#2a9d8f','changa','stripes',16,'50%','solid'],
+ ['شمالي النفود','تراثي','#f6e3c3','#fff8ea','#4a2c14','#c0392b','#8e5b2c','#c0392b','messiri','sadu',12,'50%','solid'],
+ ['شامي الياسمين','تراثي','#f5f3ea','#ffffff','#22301f','#1e6b45','#1e6b45','#a8323e','naskh','dots',16,'50%','solid'],
+ ['حوش كحلي','تراثي','#0f1b33','#17284a','#f1e7c9','#d8b25a','#d8b25a','#e59b8a','amiri','stars',14,'50%','solid'],
+ ['ورق قديم','تراثي','#e9dcc0','#f5ecd5','#3a2e1e','#7c5c2e','#5b4321','#8f4f3a','amiri','none',4,'50%','dashed'],
+ ['قهوة عربية','تراثي','#efe4d6','#faf3ea','#3a2618','#6f4e37','#6f4e37','#b07d5b','markazi','dots',14,'50%','solid'],
+ ['رملي','تراثي','#f4ead5','#fffbf2','#3f2d1c','#a47148','#7d5534','#c2855a','markazi','sadu',12,'50%','solid'],
+ ['عصري أبيض','عصري','#f7f8fa','#ffffff','#1f2937','#2563eb','#2563eb','#db2777','plex','none',14,'50%','solid'],
+ ['عصري داكن','عصري','#0b0f17','#151b26','#e5e7eb','#60a5fa','#60a5fa','#f472b6','plex','grid',14,'50%','solid'],
+ ['رمادي هادئ','عصري','#eceff1','#ffffff','#263238','#455a64','#455a64','#8d6e63','tajawal','none',10,'50%','solid'],
+ ['أبيض وأسود','عصري','#ffffff','#ffffff','#111111','#111111','#111111','#666666','plex','none',0,'0%','solid'],
+ ['فحمي وذهبي','عصري','#1c1c1c','#2a2a2a','#f3f3f3','#e0b252','#e0b252','#d98c7a','almarai','none',12,'50%','solid'],
+ ['كحلي وفضي','عصري','#e9edf3','#ffffff','#14233a','#1e3a5f','#1e3a5f','#8a97a8','tajawal','grid',8,'18%','solid'],
+ ['أخضر وعاجي','طبيعي','#f6f3e7','#fffdf5','#1f2a1f','#1b5e3b','#1b5e3b','#b5863b','naskh','dots',14,'50%','solid'],
+ ['زمردي','طبيعي','#e8f5f0','#ffffff','#073b2c','#047857','#047857','#d97706','cairo','none',16,'50%','solid'],
+ ['زيتوني','طبيعي','#f1f0e1','#fdfcf4','#2b2e17','#6b7a2a','#6b7a2a','#b06a3b','markazi','stripes',12,'50%','solid'],
+ ['ربيعي','طبيعي','#f2f8ec','#ffffff','#23361b','#5a9a3c','#3d7a28','#e07a9a','changa','dots',20,'50%','solid'],
+ ['فيروزي وذهبي','طبيعي','#e7f4f3','#ffffff','#0b3532','#0f766e','#0f766e','#c9a227','messiri','arches',14,'50%','solid'],
+ ['بحر الخليج','طبيعي','#e9f3f2','#ffffff','#0d3640','#126e82','#126e82','#d8846a','tajawal','stripes',14,'50%','solid'],
+ ['بحري أزرق','طبيعي','#e6f1f8','#ffffff','#0b2540','#0b5394','#0b5394','#c2185b','cairo','none',12,'50%','solid'],
+ ['سماوي','طبيعي','#eaf6fb','#ffffff','#0c3346','#0891b2','#0891b2','#e76f51','almarai','dots',18,'50%','solid'],
+ ['لافندر','ناعم','#f3f0fa','#ffffff','#2b1f45','#6d4bb3','#4f46e5','#a855f7','tajawal','dots',18,'50%','solid'],
+ ['وردي ناعم','ناعم','#fdf0f3','#ffffff','#4a1730','#c2185b','#5c6bc0','#c2185b','changa','dots',22,'50%','solid'],
+ ['خوخي','ناعم','#fff1e8','#ffffff','#4a2414','#e76f51','#2a9d8f','#e76f51','cairo','none',20,'50%','solid'],
+ ['مرجاني','ناعم','#fff4f0','#ffffff','#4a1d16','#ff6f61','#3d5a80','#ff6f61','almarai','arches',20,'50%','dotted'],
+ ['بنفسجي ملكي','فاخر','#1a1027','#261a38','#efe6ff','#c9a227','#c9a227','#c77dff','kufi','stars',14,'50%','solid'],
+ ['أرجواني تراثي','فاخر','#f4eef2','#fffbfd','#3a1430','#7b2d5e','#7b2d5e','#c27c4b','amiri','sadu',12,'50%','solid'],
+];
+const THEMES = RAW.map((r,i) => ({ id:i, name:r[0], group:r[1], bg:r[2], card:r[3], text:r[4], accent:r[5], male:r[6], female:r[7],
+  font:F[r[8]], pat:r[9], radius:r[10]+'px', photo:r[11], ls:r[12] }));
+
+function applyTheme(i){
+  const t = THEMES[i] || THEMES[0];
+  const s = document.documentElement.style;
+  s.setProperty('--bg',t.bg); s.setProperty('--card',t.card); s.setProperty('--text',t.text);
+  s.setProperty('--accent',t.accent); s.setProperty('--male',t.male); s.setProperty('--female',t.female);
+  s.setProperty('--font',t.font); s.setProperty('--radius',t.radius); s.setProperty('--photo-radius',t.photo);
+  s.setProperty('--ls',t.ls); s.setProperty('--pat',PAT[t.pat](t.accent));
+  const dark = isDark(t.bg);
+  s.setProperty('--shadow', dark ? '0 4px 18px rgba(0,0,0,.45)' : '0 4px 14px rgba(0,0,0,.08)');
+}
+function isDark(hex){ const n=parseInt(hex.slice(1),16); const r=n>>16,g=n>>8&255,b=n&255; return (r*299+g*587+b*114)/1000 < 110; }
+
+/* =========================================================
+   البيانات والحفظ
+   ========================================================= */
+let state = load() || demo();
+let zoom = 1, menuFor = null, editing = null;
+
+function uid(){ return Math.random().toString(36).slice(2,10); }
+function person(o){ return Object.assign({id:uid(), name:'', gender:'m', birth:'', death:'', spouse:'', photo:'', spousePhoto:'', children:[], parent:null, collapsed:false}, o); }
+
+function demo(){
+  const p = {};
+  const add = (o, parent) => { const x = person(o); x.parent = parent ? parent.id : null; p[x.id]=x; if(parent) parent.children.push(x.id); return x; };
+  const g = add({name:'عبدالله بن محمد', birth:'1330هـ', death:'1405هـ', spouse:'فاطمة'});
+  const a = add({name:'محمد', birth:'1360هـ', spouse:'نورة'}, g);
+  add({name:'عبدالرحمن', birth:'1395هـ'}, a);
+  add({name:'سارة', gender:'f', birth:'1398هـ'}, a);
+  const b = add({name:'أحمد', birth:'1365هـ', spouse:'هيا'}, g);
+  add({name:'خالد', birth:'1400هـ'}, b);
+  add({name:'مريم', gender:'f', birth:'1370هـ', spouse:'سعد'}, g);
+  return { title:'عائلة آل محمد', rootId:g.id, people:p, theme:0 };
+}
+function load(){ try{ const s = JSON.parse(localStorage.getItem(KEY)); return s && s.people ? s : null; }catch{ return null; } }
+function save(){
+  try{ localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch(e){ toast('⚠️ امتلأت مساحة المتصفح، احفظ نسخة في ملف («حفظ ملف»)'); }
+}
+
+/* =========================================================
+   الرسم
+   ========================================================= */
+function initials(n){ return (n||'؟').trim().charAt(0) || '؟'; }
+function photoEl(src, name, cls){
+  if(src){ const im = document.createElement('img'); im.className = 'ph'+(cls?' '+cls:''); im.src = src; im.alt = name||''; im.loading='lazy'; return im; }
+  const d = document.createElement('div'); d.className = 'ph'+(cls?' '+cls:''); d.textContent = initials(name); return d;
+}
+function render(){
+  $('#famTitle').textContent = state.title || 'شجرة العائلة';
+  document.title = state.title || 'شجرة العائلة';
+  const wrap = $('#treeWrap'); wrap.innerHTML = '';
+  const root = state.people[state.rootId];
+  if(!root){
+    wrap.innerHTML = '<div class="empty"><h2>ابدأ شجرتك 🌱</h2><p>أضف الجد الأكبر أولًا، ثم أضف أبناءه من بطاقته.</p><button class="btn primary" id="startBtn">➕ إضافة الجد الأكبر</button></div>';
+    $('#startBtn').onclick = () => openPerson(null, 'root');
+  } else {
+    const ul = document.createElement('ul'); ul.className = 'tree';
+    ul.appendChild(node(root)); wrap.appendChild(ul);
+  }
+  const all = Object.values(state.people);
+  $('#stats').textContent = all.length ? `👪 ${all.length} فرد · ${gens(root)} أجيال` : '';
+}
+function gens(p){ if(!p) return 0; let m=0; for(const c of p.children){ m=Math.max(m,gens(state.people[c])); } return 1+m; }
+function node(p){
+  const li = document.createElement('li');
+  const c = document.createElement('div');
+  c.className = 'card ' + (p.gender==='f'?'f':'m') + (p.death?' dead':'');
+  c.dataset.id = p.id;
+  const ph = document.createElement('div'); ph.className = 'photos';
+  ph.appendChild(photoEl(p.photo, p.name));
+  if(p.spouse || p.spousePhoto) ph.appendChild(photoEl(p.spousePhoto, p.spouse, 'sp'));
+  c.appendChild(ph);
+  const n = document.createElement('div'); n.className='name'; n.textContent = p.name; c.appendChild(n);
+  if(p.birth || p.death){ const d = document.createElement('div'); d.className='dates'; d.textContent = (p.birth||'؟') + (p.death ? ' – ' + p.death : ''); c.appendChild(d); }
+  if(p.spouse){ const s = document.createElement('div'); s.className='spouse'; s.textContent = (p.gender==='f'?'الزوج: ':'الزوجة: ') + p.spouse; c.appendChild(s); }
+  if(p.children.length){
+    const t = document.createElement('button'); t.className='toggle'; t.dataset.toggle = p.id;
+    t.textContent = p.collapsed ? `+${countDesc(p)}` : '−'; t.title = p.collapsed ? 'إظهار الفروع' : 'طي الفروع';
+    c.appendChild(t);
+  }
+  li.appendChild(c);
+  if(p.children.length && !p.collapsed){
+    const ul = document.createElement('ul');
+    p.children.forEach(id => state.people[id] && ul.appendChild(node(state.people[id])));
+    li.appendChild(ul);
+  }
+  return li;
+}
+function countDesc(p){ return p.children.reduce((s,id)=> s + 1 + countDesc(state.people[id]), 0); }
+
+/* =========================================================
+   القائمة والإجراءات
+   ========================================================= */
+const menu = $('#menu');
+$('#treeWrap').addEventListener('click', e => {
+  if(moved) return;
+  const tg = e.target.closest('[data-toggle]');
+  if(tg){ const p = state.people[tg.dataset.toggle]; p.collapsed = !p.collapsed; save(); render(); return; }
+  const card = e.target.closest('.card'); if(!card) return;
+  e.stopPropagation();
+  menuFor = card.dataset.id;
+  const p = state.people[menuFor];
+  menu.querySelector('[data-a=parent]').style.display = p.parent ? 'none' : '';
+  menu.querySelector('[data-a=sibling]').style.display = p.parent ? '' : 'none';
+  const sib = p.parent ? state.people[p.parent].children : [];
+  menu.querySelector('[data-a=right]').style.display = sib.length > 1 ? '' : 'none';
+  menu.querySelector('[data-a=left]').style.display = sib.length > 1 ? '' : 'none';
+  menu.style.display = 'block';
+  const r = card.getBoundingClientRect(), mw = menu.offsetWidth, mh = menu.offsetHeight;
+  let x = Math.min(window.innerWidth - mw - 8, Math.max(8, r.left + r.width/2 - mw/2));
+  let y = r.bottom + 6; if(y + mh > window.innerHeight - 8) y = Math.max(8, r.top - mh - 6);
+  menu.style.left = x+'px'; menu.style.top = y+'px';
+});
+document.addEventListener('click', e => { if(!menu.contains(e.target)) menu.style.display='none'; });
+menu.addEventListener('click', e => {
+  const a = e.target.closest('button')?.dataset.a; if(!a) return;
+  menu.style.display = 'none';
+  const p = state.people[menuFor]; if(!p) return;
+  if(a==='edit') openPerson(p.id, 'edit');
+  if(a==='child') openPerson(p.id, 'child');
+  if(a==='sibling') openPerson(p.parent, 'child');
+  if(a==='parent') openPerson(p.id, 'parent');
+  if(a==='right' || a==='left'){
+    const arr = state.people[p.parent].children, i = arr.indexOf(p.id);
+    const j = a==='right' ? i-1 : i+1;   // في الاتجاه العربي: الأول يظهر يمينًا
+    if(j>=0 && j<arr.length){ [arr[i],arr[j]] = [arr[j],arr[i]]; save(); render(); }
+  }
+  if(a==='delete'){
+    const n = countDesc(p);
+    if(!confirm(`حذف «${p.name}»${n?` ومعه ${n} من ذريته`:''}؟ لا يمكن التراجع.`)) return;
+    removeDeep(p.id);
+    if(p.parent){ const par = state.people[p.parent]; par.children = par.children.filter(x=>x!==p.id); }
+    else state.rootId = null;
+    save(); render(); toast('تم الحذف');
+  }
+});
+function removeDeep(id){ const p = state.people[id]; if(!p) return; p.children.forEach(removeDeep); delete state.people[id]; }
+
+/* =========================================================
+   نافذة الشخص + الصور
+   ========================================================= */
+const dlgP = $('#dlgPerson');
+let draft = {photo:'', spousePhoto:''};
+function openPerson(refId, mode){
+  editing = {refId, mode};
+  const p = mode==='edit' ? state.people[refId] : person({});
+  $('#pTitle').textContent = {edit:'تعديل البيانات', child:'إضافة ابن / ابنة', parent:'إضافة أب', root:'إضافة الجد الأكبر'}[mode];
+  $('#pName').value = p.name; $('#pBirth').value = p.birth; $('#pDeath').value = p.death; $('#pSpouse').value = p.spouse;
+  dlgP.querySelector(`input[name=g][value=${p.gender}]`).checked = true;
+  draft = {photo:p.photo, spousePhoto:p.spousePhoto};
+  syncSpouseLabel(); preview();
+  dlgP.showModal(); setTimeout(()=>$('#pName').focus(), 50);
+}
+function syncSpouseLabel(){
+  const f = dlgP.querySelector('input[name=g]:checked').value === 'f';
+  $('#spLbl').firstChild.textContent = f ? 'اسم الزوج' : 'اسم الزوجة';
+}
+dlgP.querySelectorAll('input[name=g]').forEach(r => r.onchange = syncSpouseLabel);
+function preview(){
+  setPrev($('#pPhotoPrev'), draft.photo, $('#pName').value);
+  setPrev($('#sPhotoPrev'), draft.spousePhoto, $('#pSpouse').value);
+}
+function setPrev(box, src, name){
+  box.innerHTML = '';
+  if(src){ const im = document.createElement('img'); im.src = src; im.style.cssText='width:100%;height:100%;object-fit:cover'; box.appendChild(im); }
+  else box.textContent = name ? initials(name) : '📷';
+}
+$('#pName').oninput = preview; $('#pSpouse').oninput = preview;
+$('#pPhotoBtn').onclick = $('#pPhotoPrev').onclick = () => $('#pPhoto').click();
+$('#sPhotoBtn').onclick = $('#sPhotoPrev').onclick = () => $('#sPhoto').click();
+$('#pPhotoDel').onclick = () => { draft.photo=''; preview(); };
+$('#sPhotoDel').onclick = () => { draft.spousePhoto=''; preview(); };
+$('#pPhoto').onchange = async e => { const f = e.target.files[0]; if(f){ draft.photo = await shrink(f); preview(); } e.target.value=''; };
+$('#sPhoto').onchange = async e => { const f = e.target.files[0]; if(f){ draft.spousePhoto = await shrink(f); preview(); } e.target.value=''; };
+
+// تصغير الصورة وقصّها مربعًا (يحافظ على مساحة التخزين)
+function shrink(file, size=260){
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file), img = new Image();
+    img.onload = () => {
+      const s = Math.min(img.width, img.height), cv = document.createElement('canvas');
+      cv.width = cv.height = size;
+      cv.getContext('2d').drawImage(img, (img.width-s)/2, (img.height-s)/2, s, s, 0, 0, size, size);
+      URL.revokeObjectURL(url); res(cv.toDataURL('image/jpeg', .82));
+    };
+    img.onerror = () => { URL.revokeObjectURL(url); toast('تعذّر قراءة الصورة'); rej(); };
+    img.src = url;
+  });
+}
+
+$('#personForm').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = $('#pName').value.trim();
+  if(!name){ $('#pName').focus(); return; }
+  const data = { name, gender: dlgP.querySelector('input[name=g]:checked').value, birth:$('#pBirth').value.trim(),
+    death:$('#pDeath').value.trim(), spouse:$('#pSpouse').value.trim(), photo:draft.photo, spousePhoto:draft.spousePhoto };
+  const {refId, mode} = editing;
+  if(mode==='edit') Object.assign(state.people[refId], data);
+  else {
+    const np = person(data); state.people[np.id] = np;
+    if(mode==='root'){ state.rootId = np.id; }
+    if(mode==='child'){ const par = state.people[refId]; np.parent = par.id; par.children.push(np.id); par.collapsed=false; }
+    if(mode==='parent'){ const ch = state.people[refId]; np.children=[ch.id]; ch.parent=np.id; state.rootId=np.id; }
+  }
+  dlgP.close(); save(); render(); toast('✔️ تم الحفظ');
+});
+document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('dialog').close());
+
+/* =========================================================
+   التصاميم
+   ========================================================= */
+const dlgT = $('#dlgTheme');
+function buildThemes(){
+  const g = $('#themeGrid'); g.innerHTML = '';
+  THEMES.forEach(t => {
+    const d = document.createElement('div'); d.className = 'tile' + (state.theme===t.id?' on':'');
+    d.style.cssText = `--t-bg:${t.bg};--t-card:${t.card};--t-text:${t.text};--t-accent:${t.accent};--t-font:${t.font};--t-radius:${Math.min(parseInt(t.radius),12)}px;--t-photo:${t.photo};--t-pat:${PAT[t.pat](t.accent)}`;
+    d.innerHTML = `<div class="mini"><div class="dot"></div><div class="nm">الاسم</div></div><div class="lbl"></div><div class="grp"></div>
+      <div class="chips"><i style="background:${t.male}"></i><i style="background:${t.female}"></i><i style="background:${t.accent}"></i></div>`;
+    d.querySelector('.lbl').textContent = `${t.id+1}. ${t.name}`;
+    d.querySelector('.grp').textContent = t.group;
+    d.onclick = () => { state.theme = t.id; applyTheme(t.id); save(); buildThemes(); };
+    g.appendChild(d);
+  });
+}
+$('#bTheme').onclick = () => { buildThemes(); dlgT.showModal(); };
+
+/* =========================================================
+   الأدوات: بحث، تكبير، سحب، ملفات، طباعة
+   ========================================================= */
+$('#q').addEventListener('input', () => {
+  const q = $('#q').value.trim();
+  document.querySelectorAll('.card.hit').forEach(c => c.classList.remove('hit'));
+  if(!q) return;
+  const found = Object.values(state.people).filter(p => p.name.includes(q) || (p.spouse||'').includes(q));
+  let opened = false;
+  found.forEach(p => { let x = state.people[p.parent]; while(x){ if(x.collapsed){ x.collapsed=false; opened=true; } x = state.people[x.parent]; } });
+  if(opened){ save(); render(); }
+  found.forEach(p => document.querySelector(`.card[data-id="${p.id}"]`)?.classList.add('hit'));
+  document.querySelector('.card.hit')?.scrollIntoView({behavior:'smooth', block:'center', inline:'center'});
+});
+
+const vp = $('#vp'), cv = $('#cv');
+function setZoom(z){ zoom = Math.min(2.5, Math.max(.2, z)); cv.style.zoom = zoom; }
+$('#zIn').onclick = () => setZoom(zoom + .1);
+$('#zOut').onclick = () => setZoom(zoom - .1);
+$('#zFit').onclick = () => { setZoom(1); const w = cv.scrollWidth, h = cv.scrollHeight; setZoom(Math.min(1, vp.clientWidth / w, vp.clientHeight / h)); vp.scrollTo({left:0, top:0}); };
+vp.addEventListener('wheel', e => { if(e.ctrlKey){ e.preventDefault(); setZoom(zoom + (e.deltaY < 0 ? .08 : -.08)); } }, {passive:false});
+
+let drag = null, moved = false;
+vp.addEventListener('pointerdown', e => {
+  if(e.target.closest('.card,button,[contenteditable]') || e.pointerType === 'touch') return;
+  drag = {x:e.clientX, y:e.clientY, l:vp.scrollLeft, t:vp.scrollTop}; moved = false;
+  vp.classList.add('dragging'); vp.setPointerCapture(e.pointerId);
+});
+vp.addEventListener('pointermove', e => {
+  if(!drag) return;
+  const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+  if(Math.abs(dx)+Math.abs(dy) > 4) moved = true;
+  vp.scrollLeft = drag.l - dx; vp.scrollTop = drag.t - dy;
+});
+vp.addEventListener('pointerup', () => { drag = null; vp.classList.remove('dragging'); setTimeout(()=> moved=false, 0); });
+
+$('#famTitle').addEventListener('blur', () => { state.title = $('#famTitle').textContent.trim() || 'شجرة العائلة'; save(); document.title = state.title; });
+$('#famTitle').addEventListener('keydown', e => { if(e.key==='Enter'){ e.preventDefault(); e.target.blur(); } });
+
+$('#bAddRoot').onclick = () => {
+  if(!state.rootId) return openPerson(null, 'root');
+  menuFor = null; toast('اضغط على بطاقة أي شخص لإضافة ابن أو أخ أو أب له');
+};
+$('#bExport').onclick = () => {
+  const blob = new Blob([JSON.stringify(state)], {type:'application/json'});
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = (state.title || 'شجرة-العائلة').replace(/\s+/g,'-') + '.json'; a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href), 1000); toast('💾 تم حفظ الملف — احتفظ به كنسخة احتياطية');
+};
+$('#bImport').onclick = () => $('#importFile').click();
+$('#importFile').onchange = e => {
+  const f = e.target.files[0]; if(!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try{
+      const d = JSON.parse(r.result);
+      if(!d || typeof d.people !== 'object') throw 0;
+      for(const p of Object.values(d.people)){ if(typeof p.name !== 'string' || !Array.isArray(p.children)) throw 0; }
+      state = d; applyTheme(state.theme||0); save(); render(); toast('📂 تم فتح الملف');
+    }catch{ toast('⚠️ الملف غير صالح'); }
+  };
+  r.readAsText(f); e.target.value = '';
+};
+$('#bPrint').onclick = () => { $('#zFit').click(); setTimeout(()=>window.print(), 300); };
+$('#bReset').onclick = () => {
+  if(!confirm('بدء شجرة جديدة فارغة؟ سيتم مسح الشجرة الحالية من المتصفح (احفظها في ملف أولًا إن أردت).')) return;
+  state = { title:'شجرة العائلة', rootId:null, people:{}, theme:state.theme||0 }; save(); render();
+};
+
+let tt; function toast(m){ const t = $('#toast'); t.textContent = m; t.classList.add('show'); clearTimeout(tt); tt = setTimeout(()=>t.classList.remove('show'), 2600); }
+
+applyTheme(state.theme||0);
+render();
+})();
+</script>
+</body>
+</html>
